@@ -365,5 +365,301 @@ void handleInput(RenderWindow& win)
     }
 }
 
+// Menu
 
+void updateMenu(RenderWindow& win)
+{
+    if (key == UPK)
+    {
+        choice--;
+
+        if (choice < 0)
+            choice = 2;
+
+        noSave = false;
+        levelErr = false;
+    }
+
+    else if (key == DOWNK)
+    {
+        choice++;
+
+        if (choice > 2)
+            choice = 0;
+
+        noSave = false;
+        levelErr = false;
+    }
+
+    else if (key == ENTERK)
+    {
+        if (choice == 0)
+            newGame();
+
+        else if (choice == 1)
+        {
+            if (loadGame())
+            {
+                px = 250;
+                won = false;
+                noSave = false;
+                levelErr = false;
+
+                resetBall();
+                state = PLAY;
+            }
+            else
+                noSave = true;
+        }
+
+        else
+            win.close();
+    }
+}
+
+
+// Playing
+
+void updatePlay()
+{
+    if (key == ESCK)
+    {
+        saveGame();
+        state = MENU;
+        return;
+    }
+
+    movePad();
+
+    if (launched == false)
+        resetBall();
+
+    launch();
+
+    if (launched)
+    {
+        moveBall();
+        hitBrick();
+    }
+
+    if (noBricks())
+    {
+        won = true;
+        clearSave();
+        state = OVER;
+    }
+
+    else if (lives <= 0)
+    {
+        won = false;
+        clearSave();
+        state = OVER;
+    }
+}
+
+
+// Game over
+
+void updateOver()
+{
+    if (key == ENTERK)
+        state = MENU;
+}
+
+
+// Update
+
+void updateGame(RenderWindow& win)
+{
+    if (state == MENU)
+        updateMenu(win);
+
+    else if (state == PLAY)
+        updatePlay();
+
+    else if (state == OVER)
+        updateOver();
+}
+
+
+// Text
+
+void drawText(RenderWindow& win, string s,
+    float x, float y, unsigned int size, Color col)
+{
+    Text t(font, s, size);
+
+    t.setFillColor(col);
+    t.setPosition(Vector2f(x, y));
+
+    win.draw(t);
+}
+
+
+// Draw bricks
+
+void drawBricks(RenderWindow& win)
+{
+    Color col[4] = {
+        Color(25,25,45),
+        GREEN,
+        YELLOW,
+        RED
+    };
+
+    RectangleShape br(Vector2f(static_cast<float>(BW - 2), static_cast<float>(BH - 2)));
+
+    for (int i = 0; i < R; i++)
+    {
+        for (int j = 0; j < C; j++)
+        {
+            if (b[i][j] == 0)
+                continue;
+
+            br.setFillColor(col[b[i][j]]);
+
+            br.setPosition(Vector2f(
+                static_cast<float>(j * BW + 1),
+                static_cast<float>(BY + i * BH + 1)
+            ));
+
+            win.draw(br);
+        }
+    }
+}
+
+
+// HUD
+
+void drawHUD(RenderWindow& win)
+{
+    RectangleShape hud(Vector2f(static_cast<float>(W), 50.f));
+
+    hud.setFillColor(Color(30, 30, 60));
+    win.draw(hud);
+
+    drawText(win, "Score " + to_string(score),
+        15.f, 10.f, 24, WHITE);
+
+    CircleShape life(8.f);
+
+    for (int i = 0; i < lives; i++)
+    {
+        life.setPosition(Vector2f(static_cast<float>(480 + i * 28), 17.f));
+        win.draw(life);
+    }
+}
+
+
+// Draw game
+
+void drawGame(RenderWindow& win)
+{
+    win.clear(Color(15, 15, 35));
+
+    if (state == MENU)
+    {
+        drawText(win, "BLOCK BUSTER",
+            150.f, 120.f, 48, CYAN);
+
+        string items[3] = {
+            "New Game",
+            "Continue",
+            "Exit"
+        };
+
+        for (int i = 0; i < 3; i++)
+        {
+            string s = items[i];
+
+            Color col = WHITE;
+
+            if (i == choice)
+            {
+                s = "> " + s;
+                col = YELLOW;
+            }
+            else
+                s = "  " + s;
+
+            drawText(win, s,
+                220.f, static_cast<float>(300 + i * 60), 32, col);
+        }
+
+        if (noSave)
+            drawText(win, "No saved game",
+                220.f, 520.f, 24, RED);
+
+        if (levelErr)
+            drawText(win, "Level file error",
+                200.f, 560.f, 24, RED);
+    }
+
+    else if (state == PLAY)
+    {
+        drawHUD(win);
+        drawBricks(win);
+
+        RectangleShape pad(Vector2f(static_cast<float>(PW), static_cast<float>(PH)));
+
+        pad.setFillColor(CYAN);
+        pad.setPosition(Vector2f(static_cast<float>(px), static_cast<float>(PY)));
+
+        win.draw(pad);
+
+        CircleShape ball(static_cast<float>(BS) / 2.f);
+
+        ball.setPosition(Vector2f(static_cast<float>(bx), static_cast<float>(by)));
+
+        win.draw(ball);
+    }
+
+    else if (state == OVER)
+    {
+        if (won)
+            drawText(win, "YOU WIN",
+                170.f, 240.f, 56, GREEN);
+        else
+            drawText(win, "GAME OVER",
+                170.f, 240.f, 56, RED);
+
+        drawText(win, "Score " + to_string(score),
+            190.f, 340.f, 30, WHITE);
+
+        drawText(win, "Press Enter",
+            230.f, 400.f, 24, YELLOW);
+    }
+
+    win.display();
+}
+
+
+// Main
+
+int main()
+{
+    srand((unsigned)time(0));
+
+    RenderWindow win(
+        VideoMode(Vector2u(static_cast<unsigned int>(W), static_cast<unsigned int>(H))),
+        "Block Buster"
+    );
+
+    win.setFramerateLimit(60);
+
+    if (!font.openFromFile("C:/Windows/Fonts/arial.ttf"))
+    {
+        cout << "Font error" << endl;
+        return 1;
+    }
+
+    while (win.isOpen())
+    {
+        handleInput(win);
+        updateGame(win);
+        drawGame(win);
+    }
+
+    return 0;
+}
 
